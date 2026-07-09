@@ -2,6 +2,7 @@ import pytest
 from fastapi import HTTPException
 
 from src import service
+from src import storage
 from src.models import StoredFile
 
 from tests.conftest import FakeSession, FakeUploadFile
@@ -10,7 +11,7 @@ from tests.conftest import FakeSession, FakeUploadFile
 @pytest.mark.asyncio
 async def test_create_file_saves_upload_and_persists_record(monkeypatch, tmp_path):
     session = FakeSession()
-    monkeypatch.setattr(service, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(storage, "STORAGE_DIR", tmp_path)
     monkeypatch.setattr(service, "async_session_maker", lambda: session)
 
     file_item = await service.create_file(
@@ -33,7 +34,7 @@ async def test_create_file_saves_upload_and_persists_record(monkeypatch, tmp_pat
 @pytest.mark.asyncio
 async def test_create_file_rejects_empty_upload(monkeypatch, tmp_path):
     session = FakeSession()
-    monkeypatch.setattr(service, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(storage, "STORAGE_DIR", tmp_path)
     monkeypatch.setattr(service, "async_session_maker", lambda: session)
 
     with pytest.raises(HTTPException) as exc_info:
@@ -62,7 +63,7 @@ async def test_delete_file_removes_database_record_and_stored_file(monkeypatch, 
         processing_status="uploaded",
     )
     session = FakeSession(records={(StoredFile, file_item.id): file_item})
-    monkeypatch.setattr(service, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(storage, "STORAGE_DIR", tmp_path)
     monkeypatch.setattr(service, "async_session_maker", lambda: session)
 
     await service.delete_file(file_item.id)

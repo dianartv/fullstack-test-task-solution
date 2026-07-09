@@ -1,6 +1,7 @@
 import pytest
 
-from src import tasks
+from src import processing
+from src import storage
 from src.models import Alert, StoredFile
 
 from tests.conftest import DelayedTask, FakeSession
@@ -40,10 +41,9 @@ async def test_scan_file_for_threats_sets_scan_result(
     )
     session = FakeSession(records={(StoredFile, file_item.id): file_item})
     next_task = DelayedTask()
-    monkeypatch.setattr(tasks, "async_session_maker", lambda: session)
-    monkeypatch.setattr(tasks, "extract_file_metadata", next_task)
+    monkeypatch.setattr(processing, "async_session_maker", lambda: session)
 
-    await tasks._scan_file_for_threats(file_item.id)
+    await processing.scan_file_for_threats(file_item.id, enqueue_metadata=next_task.delay)
 
     assert file_item.processing_status == "processing"
     assert file_item.scan_status == expected_status
@@ -72,11 +72,10 @@ async def test_extract_file_metadata_for_text_file(monkeypatch, tmp_path):
     )
     session = FakeSession(records={(StoredFile, file_item.id): file_item})
     alert_task = DelayedTask()
-    monkeypatch.setattr(tasks, "STORAGE_DIR", tmp_path)
-    monkeypatch.setattr(tasks, "async_session_maker", lambda: session)
-    monkeypatch.setattr(tasks, "send_file_alert", alert_task)
+    monkeypatch.setattr(storage, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(processing, "async_session_maker", lambda: session)
 
-    await tasks._extract_file_metadata(file_item.id)
+    await processing.extract_file_metadata(file_item.id, enqueue_alert=alert_task.delay)
 
     assert file_item.metadata_json == {
         "extension": ".txt",
@@ -103,11 +102,10 @@ async def test_extract_file_metadata_marks_missing_file_as_failed(monkeypatch, t
     )
     session = FakeSession(records={(StoredFile, file_item.id): file_item})
     alert_task = DelayedTask()
-    monkeypatch.setattr(tasks, "STORAGE_DIR", tmp_path)
-    monkeypatch.setattr(tasks, "async_session_maker", lambda: session)
-    monkeypatch.setattr(tasks, "send_file_alert", alert_task)
+    monkeypatch.setattr(storage, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(processing, "async_session_maker", lambda: session)
 
-    await tasks._extract_file_metadata(file_item.id)
+    await processing.extract_file_metadata(file_item.id, enqueue_alert=alert_task.delay)
 
     assert file_item.processing_status == "failed"
     assert file_item.scan_status == "failed"
@@ -151,9 +149,9 @@ async def test_send_file_alert_creates_expected_alert(
         requires_attention=requires_attention,
     )
     session = FakeSession(records={(StoredFile, file_item.id): file_item})
-    monkeypatch.setattr(tasks, "async_session_maker", lambda: session)
+    monkeypatch.setattr(processing, "async_session_maker", lambda: session)
 
-    await tasks._send_file_alert(file_item.id)
+    await processing.send_file_alert(file_item.id)
 
     assert len(session.added) == 1
     alert = session.added[0]
