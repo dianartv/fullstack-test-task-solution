@@ -6,6 +6,7 @@ from src.config import STORAGE_DIR
 
 
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+DEFAULT_UPLOAD_CHUNK_SIZE = 1024 * 1024
 
 
 def build_stored_name(file_id: str, original_name: str | None) -> str:
@@ -17,10 +18,20 @@ def get_stored_path(stored_name: str) -> Path:
     return STORAGE_DIR / stored_name
 
 
-async def save_upload_file(upload_file: UploadFile, stored_name: str) -> int:
-    content = await upload_file.read()
-    get_stored_path(stored_name).write_bytes(content)
-    return len(content)
+async def save_upload_file(
+    upload_file: UploadFile,
+    stored_name: str,
+    chunk_size: int = DEFAULT_UPLOAD_CHUNK_SIZE,
+) -> int:
+    stored_path = get_stored_path(stored_name)
+    size = 0
+
+    with stored_path.open("wb") as destination:
+        while chunk := await upload_file.read(chunk_size):
+            destination.write(chunk)
+            size += len(chunk)
+
+    return size
 
 
 def delete_stored_file(stored_name: str) -> None:

@@ -51,9 +51,20 @@ class FakeUploadFile:
         self.filename = filename
         self._content = content
         self.content_type = content_type
+        self._position = 0
+        self.read_sizes = []
 
-    async def read(self):
-        return self._content
+    async def read(self, size=-1):
+        self.read_sizes.append(size)
+        if size is None or size < 0:
+            chunk = self._content[self._position :]
+            self._position = len(self._content)
+            return chunk
+
+        start = self._position
+        end = min(start + size, len(self._content))
+        self._position = end
+        return self._content[start:end]
 
 
 class DelayedTask:
